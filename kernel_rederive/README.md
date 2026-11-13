@@ -609,3 +609,10 @@ Honest findings:
   backports. Files differing from the target are almost all conflict sites
   (26 of 31), where `--theirs` is not the maintainer's resolution.
 - Cost: `similar` ~4 min; `build` ~25 min (4 replay rounds); each `rebase` ~7 min.
+
+## Field notes
+
+- [`notes/rebase-149-151.md`](notes/rebase-149-151.md) — the hand-resolved
+  149 → 151 rebase of the non-rederived qcom branch: 12 conflicts, a silent
+  tree-wide API break (`syscore`), and lessons for future rederive features
+  (`--api-scan`, upstream-inversion resolver, list-append union rule).
