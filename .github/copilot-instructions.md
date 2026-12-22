@@ -17,6 +17,9 @@ This repository (`ai_effort`) is a workspace for AI-assisted Qualcomm ARM kernel
 |--------|----------------|------------------|----------|---------|
 | Monza2 | 192.168.1.185  | Noble (24.04)    | QCS8300  | eMMC    |
 | Hamoa  | 192.168.1.123  | Resolute (26.04) | X1E80100 | UFS     |
+| Purwa  | 192.168.1.80   | Resolute (26.04) | X1P42100 | UFS     |
+
+Purwa's power key is on the "ALPACA-LITE IDP8380X HAMOA" FTDI (`sudo ~/qualcomm/carmel-tools/alpaca pkey`). Use `s2idle` for suspend — `deep` spuriously wakes (see `purwa_suspend/analysis.md`).
 
 Default SSH password after flashing: `changeme12` (changed from `ubuntu` by flash scripts).
 
