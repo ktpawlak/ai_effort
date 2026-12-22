@@ -64,7 +64,7 @@ Upstream CVE fix `049760746597` ("apparmor: mediate AF_UNSPEC socket
 disconnects", via stable 7.3.6 / backport `b5900d4acf30`) checks disconnects with
 `aa_sk_perm()`. That can't see the permissions which Ubuntu's fine-grained `af_inet`
 SAUCE policy grants only after the address match. So every snap (snapd ABI
-4.0-ip/5.0) gets EPERM on disconnect, and glibc `getaddrinfo()` breaks on IPv6
+4.0-ip/5.0) gets EPERM on disconnect, and glibc `getaddrinfo()` **aborts** (assertion) on IPv6
 hosts. **Fix (no revert):** a SAUCE patch that mediates the disconnect through the
 fine-grained path, using the socket's current peer. Validated on 7.3.0-23 and
 7.0.0-57, including CVE semantics. Includes a reusable AWS reproducer (`runtest.sh`).

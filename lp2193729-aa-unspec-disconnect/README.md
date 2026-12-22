@@ -22,6 +22,46 @@ each candidate address and then `connect(AF_UNSPEC)` to disconnect again. The di
 returns `EPERM`, so resolution fails. Hosts without IPv6 never take this path, which is why
 the bug looks environment dependent.
 
+## User-visible impact: the app really crashes (SIGABRT in glibc)
+
+The denial doesn't just make the lookup fail: it **aborts the process**. Here is the path in
+glibc 2.43 `nss/getaddrinfo.c` (core26, which the Firefox snap uses; host glibc is the same):
+
+1. The RFC 3484 sort reuses one UDP probe socket. Before each candidate it calls
+   `connect(AF_UNSPEC)` and **ignores the return value** (line ~2477).
+2. The disconnect gets EPERM, so the socket stays connected with its **native IPv6** source
+   address.
+3. When the next candidate is IPv4, glibc connects the same IPv6 socket to it and reads the
+   source with `getsockname()`. It then runs `assert(IN6_IS_ADDR_V4MAPPED(...))` (line 2534) →
+   `Fatal glibc error: getaddrinfo.c:2534 ... assertion failed` → `abort()`.
+   `sock_seq.py` shows this stale state on affected kernels:
+   `connect(::ffff:8.8.8.8) = 0 local=fc42:…::1`.
+
+Trigger conditions:
+* the process is confined by a profile compiled with an af_inet ABI (any strict snap);
+* the host has a global IPv6 address;
+* the lookup is AF_UNSPEC and returns an **AAAA result before an A result**. The order depends
+  on the DNS answer: `www.google.com` and `www.mozilla.org` crash, while `example.com`
+  (A first) doesn't. Host `nss-resolve` tends to put A first; inside snaps
+  `nss_dns` is used.
+
+Firefox: the lookup runs in the parent process (thread `DNS Resolver #N`, which is the hex `comm`
+in the reporter's audit line). The **whole browser dies** ("Exiting due to channel error" from the
+children), a minidump is written to `~/snap/firefox/common/.mozilla/firefox/Crash Reports/`,
+and the Mozilla Crash Reporter dialog appears. Mozilla hostnames are dual-stack, so this can
+happen right after startup or on the first navigation. Headless `--screenshot` exits with
+**6 (SIGABRT)**.
+
+Quick crash demo that works with any snap, needs no browser, and runs on an affected kernel with IPv6:
+```bash
+echo 'getent ahosts www.google.com' > ~/gai.sh       # snap /tmp is private, use $HOME
+snap run --shell firefox -c "sh $HOME/gai.sh"
+# -> Fatal glibc error: getaddrinfo.c:2534 ... Aborted (core dumped)
+```
+In the reporter's dmesg every `connect` denial comes from Firefox `DNS Resolver` threads.
+Telegram only shows harmless file denials, and nothing points to flatpak. Flatpak apps aren't
+confined by snap AppArmor profiles, and I didn't test them.
+
 ## Root cause
 
 | | |
