@@ -26,6 +26,7 @@ See [`SUMMARY.md`](SUMMARY.md) for a one-page index of every ticket analysis.
 | Directory | Purpose |
 |-----------|---------|
 | `2XXXXXXX_*/` | Per-Launchpad-bug analysis: patches, notes, rebase guides |
+| `lp2193729-aa-unspec-disconnect/` | AppArmor AF_UNSPEC disconnect regression (generic kernels, not qcom): analysis, SAUCE fix, AWS reproducer |
 | `november_patchset_rebase/` | Resolute qcom Nov 2026 delivery port + revert-collapse tooling (no LP bug yet) |
 | `qpa/` | Board flashing and test automation (submodule: `ktpawlak/qpa`) |
 | `keyboard_gadget/` | USB HID keyboard gadget to drive a DUT remotely (via Raspberry Pi 4) |

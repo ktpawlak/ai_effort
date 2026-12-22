@@ -1,0 +1,9 @@
+include <tunables/global>
+profile min-40-ip {
+  include <abstractions/base>
+  include <abstractions/python>
+  /usr/bin/python3* ixr,
+  /tmp/sock*.py r,
+  network inet dgram,
+  network inet6 dgram,
+}

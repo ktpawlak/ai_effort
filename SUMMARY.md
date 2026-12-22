@@ -16,6 +16,7 @@ directory (and its `analysis.md` / `README.md`) for full detail.
 | [—](november_patchset_rebase/) | November Qualcomm patchset rebase (`resolute-qcom-20261030` onto 44.44) + revert collapsing | Resolute qcom 7.0 | Ported; collapsed branches pending decision |
 | [2163331](2163331_pcie_refgen/) | PCIe5 needs L7A (refgen) vote | Monza / RB4 | Draft reply + patch |
 | [2165440](2165440/) | Rebase conflict-resolution audit (6.8.0-1084.89) | Noble / cranky-qcom | 4 defects fixed |
+| [2193729](lp2193729-aa-unspec-disconnect/) | AppArmor denies UDP `connect(AF_UNSPEC)` for snaps (Firefox DNS) | stonking 7.3.0-23+, resolute 7.0.0-57+ (generic/aws) | SAUCE fix validated; not yet submitted |
 
 ---
 
@@ -57,6 +58,16 @@ Review of a proposed downstream patch. Findings: (1) a bare `"refgen"` in the
 `sa8775p_gen4x4` cfg, so votes on `pcie0_phy` (which uses
 `qcs8300_qmp_gen4x2_pciephy_cfg`) are inert. (3) This is downstream-only — no
 upstream commit to align to. Draft reply + corrected patch attached (not posted).
+
+### 2193729 — AppArmor denies UDP `connect(AF_UNSPEC)` for snaps
+Upstream CVE fix `049760746597` ("apparmor: mediate AF_UNSPEC socket
+disconnects", via stable 7.3.6 / backport `b5900d4acf30`) checks disconnects with
+`aa_sk_perm()`. That can't see the permissions which Ubuntu's fine-grained `af_inet`
+SAUCE policy grants only after the address match. So every snap (snapd ABI
+4.0-ip/5.0) gets EPERM on disconnect, and glibc `getaddrinfo()` breaks on IPv6
+hosts. **Fix (no revert):** a SAUCE patch that mediates the disconnect through the
+fine-grained path, using the socket's current peer. Validated on 7.3.0-23 and
+7.0.0-57, including CVE semantics. Includes a reusable AWS reproducer (`runtest.sh`).
 
 ---
 

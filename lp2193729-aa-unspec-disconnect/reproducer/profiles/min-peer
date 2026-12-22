@@ -1,0 +1,8 @@
+include <tunables/global>
+profile min-peer {
+  include <abstractions/base>
+  include <abstractions/python>
+  /usr/bin/python3* ixr,
+  /tmp/sock*.py r,
+  network inet6 dgram ip=2a04:4e42::347,
+}

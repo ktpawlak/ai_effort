@@ -1,0 +1,76 @@
+From 884f9dd71086628609c1b995b1352b3202358817 Mon Sep 17 00:00:00 2001
+From: Kuba Pawlak <kuba.pawlak@canonical.com>
+Date: Tue, 22 Dec 2026 14:43:55 +0100
+Subject: [PATCH] UBUNTU: SAUCE: apparmor: use fine grained inet mediation for
+ AF_UNSPEC disconnect
+
+BugLink: https://bugs.launchpad.net/bugs/2193729
+
+Commit fa8c71683638 ("apparmor: mediate AF_UNSPEC socket disconnects")
+(upstream 049760746597, CVE-2026-139110) routes the AF_UNSPEC disconnect
+check through aa_sk_perm(). Upstream that only ever sees compat network
+policy, but Ubuntu also advertises fine grained inet mediation
+(network_v8 af_inet). When policy is compiled against it, the parser
+only attaches AA_CONT_MATCH (and create) to the family/type states and
+grants connect/send/receive after the peer address, CMD_ADDR and local
+address are matched. aa_sk_perm() stops matching at the protocol and
+finds no permissions, so every disconnect is denied, even for profiles
+that allow "network inet6 dgram,".
+
+glibc's getaddrinfo() disconnects a probe UDP socket with
+connect(AF_UNSPEC) while sorting IPv6 results, so DNS resolution in
+snaps (e.g. firefox) fails on hosts with IPv6 connectivity:
+
+  apparmor="DENIED" operation="connect" class="net"
+  profile="snap.firefox.firefox" ... family="inet6" sock_type="dgram"
+  protocol=17 requested="connect" denied="connect"
+
+Mediate the disconnect through the same inet path as a regular connect,
+using the socket's current peer as the remote address (no address when
+not connected). Compat and coarse rules still work, and a profile that
+denies network still cannot disconnect inherited sockets.
+
+Fixes: fa8c71683638 ("apparmor: mediate AF_UNSPEC socket disconnects")
+Signed-off-by: Kuba Pawlak <kuba.pawlak@canonical.com>
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+---
+ security/apparmor/af_inet.c | 18 +++++++++++++++---
+ 1 file changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/security/apparmor/af_inet.c b/security/apparmor/af_inet.c
+index 8589f03e0dd3..e909897a6c33 100644
+--- a/security/apparmor/af_inet.c
++++ b/security/apparmor/af_inet.c
+@@ -702,14 +702,26 @@ int aa_inet_bind_perm(struct socket *sock, struct sockaddr *addr,
+ int aa_inet_connect_perm(struct socket *sock, struct sockaddr *addr,
+ 			 int addrlen)
+ {
+-	struct stored_match_addr laddr;
++	struct stored_match_addr laddr, praddr;
+ 	struct match_addr raddr;
+ 
+-	/* disconnect socket */
+ 	if (addrlen < offsetofend(struct sockaddr, sa_family))
+ 		return -EINVAL;
++	/*
++	 * disconnect socket: mediate as a connect to the current peer
++	 * (none if not connected). aa_sk_perm() can not be used as fine
++	 * grained inet policy only grants connect after the address match.
++	 */
+ 	if (addr->sa_family == AF_UNSPEC)
+-		return aa_sk_perm(OP_CONNECT, AA_MAY_CONNECT, sock->sk);
++		return sk_has_perm2(sock->sk, OP_CONNECT, AA_MAY_CONNECT,
++				    profile, ad,
++				    map_sock_addr(sock, ADDR_LOCAL, &laddr, &ad),
++				    map_sock_addr(sock, ADDR_REMOTE, &praddr,
++						  &ad),
++				    profile_remote_perm(profile, sock->sk,
++							AA_MAY_CONNECT,
++							&praddr.maddr,
++							&laddr.maddr, &ad));
+ 
+ 	/* do we need early bailout for !family ... */
+ 	return sk_has_perm2(sock->sk, OP_CONNECT, AA_MAY_CONNECT, profile, ad,
+-- 
+2.43.0
+
